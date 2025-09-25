@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Domótico ESP32 - Diagramas Completos</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.6.1/mermaid.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 Sistema Domótico ESP32</h1>
+        <p class="subtitle">Diagramas Completos de Arquitectura, Flujo y Estados</p>
+        
+        <div class="nav-buttons">
+            <a href="#flujo">🔄 Diagrama de Flujo</a>
+            <a href="#arquitectura">🏗️ Arquitectura</a>
+            <a href="#estados">📈 Estados</a>
+            <a href="#specs">⚙️ Especificaciones</a>
+        </div>
+        
+        <div id="specs" class="specs">
+            <div class="spec-card">
+                <h3>🔧 Hardware</h3>
+                <ul>
+                    <li><strong>Controlador:</strong> ESP32</li>
+                    <li><strong>Habitaciones:</strong> 5 (Pines 26,27,19,22,23)</li>
+                    <li><strong>Motobomba:</strong> Relé Pin 32 (Inicia APAGADA)</li>
+                    <li><strong>Puerta:</strong> Servo Pin 18</li>
+                    <li><strong>Gas:</strong> MQ-2 Pin 35 (ADC)</li>
+                </ul>
+            </div>
+            
+            <div class="spec-card">
+                <h3>📱 Conectividad</h3>
+                <ul>
+                    <li><strong>WiFi:</strong> [Tu Red WiFi]</li>
+                    <li><strong>Servidor:</strong> Puerto 80</li>
+                    <li><strong>Telegram:</strong> Multi-usuario</li>
+                    <li><strong>Usuario 1:</strong> [Chat ID 1]</li>
+                    <li><strong>Usuario 2:</strong> [Chat ID 2]</li>
+                </ul>
+            </div>
+            
+            <div class="spec-card">
+                <h3>🚪 Control Puerta</h3>
+                <ul>
+                    <li><strong>Abrir:</strong> 90° → 180° (1s) → 90°</li>
+                    <li><strong>Cerrar:</strong> 90° → 0° (1s) → 90°</li>
+                    <li><strong>Neutral:</strong> 90° siempre</li>
+                    <li><strong>Estados:</strong> Cerrada/Abriendo/Abierta/Cerrando</li>
+                </ul>
+            </div>
+            
+            <div class="spec-card">
+                <h3>⚠️ Seguridad Gas</h3>
+                <ul>
+                    <li><strong>Normal:</strong> >800 ADC (Aire limpio)</li>
+                    <li><strong>Alerta:</strong> 500-800 ADC (Gas detectado)</li>
+                    <li><strong>Crítico:</strong> <500 ADC (Emergencia)</li>
+                    <li><strong>Acción:</strong> Apagar todo + Cerrar puerta</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div id="flujo" class="diagram-section">
+            <h2>Diagrama de Flujo Principal</h2>
+            <div class="section-description">
+                <strong>🔄 Flujo completo del sistema:</strong> Desde el inicio hasta el manejo de alertas, 
+                incluyendo todas las operaciones del servo, sensores y protocolos de seguridad.
+            </div>
+            <div class="mermaid">
+flowchart TD
+    A[🚀 INICIO DEL SISTEMA] --> B[⚙️ Configurar Pines]
+    B --> C[📡 Conectar WiFi]
+    C --> D[🔄 Configurar Servo a 90°]
+    D --> E[💧 Relé APAGADO por defecto]
+    E --> F[📱 Enviar mensaje inicio Telegram]
+    F --> G[🌐 Iniciar Servidor Web]
+    
+    G --> H[🔄 LOOP PRINCIPAL]
+    
+    H --> I[📝 Manejar Peticiones Web]
+    H --> J[📊 Leer Sensores]
+    H --> K[⚠️ Verificar Alertas]
+    
+    I --> L{Tipo de Petición?}
+    L -->|Página Principal| M[📄 Mostrar HTML]
+    L -->|Toggle Habitación| N[💡 Cambiar Estado Habitación]
+    L -->|Control Bomba| O[💧 Toggle Motobomba]
+    L -->|Abrir Puerta| P[🔓 Ejecutar Abrir Puerta]
+    L -->|Cerrar Puerta| Q[🔒 Ejecutar Cerrar Puerta]
+    L -->|API Sensores| R[📊 Devolver JSON Sensores]
+    L -->|Telegram Prueba| S[📱 Enviar Mensaje Prueba]
+    
+    N --> N1[📤 Enviar estado Telegram]
+    O --> O1[📤 Enviar estado Telegram]
+    
+    P --> P1[🔄 Servo 90° → 180°]
+    P1 --> P2[⏱️ Esperar 1 segundo]
+    P2 --> P3[🔄 Servo 180° → 90°]
+    P3 --> P4[📝 Estado = 'Abierta']
+    P4 --> P5[📤 Enviar Telegram: Puerta Abierta]
+    
+    Q --> Q1[🔄 Servo 90° → 0°]
+    Q1 --> Q2[⏱️ Esperar 1 segundo]
+    Q2 --> Q3[🔄 Servo 0° → 90°]
+    Q3 --> Q4[📝 Estado = 'Cerrada']
+    Q4 --> Q5[📤 Enviar Telegram: Puerta Cerrada]
+    
+    J --> J1[🔥 Leer Sensor Gas ADC]
+    J1 --> J2[📊 Promediar 10 lecturas]
+    J2 --> J3{Valor Gas?}
+    
+    J3 -->|> 800 ADC| J4[✅ NORMAL - Aire Limpio]
+    J3 -->|500-800 ADC| J5[⚠️ ALERTA - Gas Detectado]
+    J3 -->|< 500 ADC| J6[🚨 CRÍTICO - Nivel Peligroso]
+    
+    K --> K1{Gas Detectado?}
+    K1 -->|NO| K2[✅ Sistema Normal]
+    K1 -->|SÍ| K3[🚨 ACTIVAR PROTOCOLO SEGURIDAD]
+    
+    K3 --> K4[🔌 Apagar TODAS las habitaciones]
+    K4 --> K5[💧 Apagar Motobomba]
+    K5 --> K6[🔒 Cerrar Puerta automáticamente]
+    K6 --> K7[📱 Enviar ALERTA CRÍTICA Telegram]
+    K7 --> K8[🔄 Servo emergencia a posición segura]
+    
+    K7 --> K9{Nivel Gas?}
+    K9 -->|500-800 ADC| K10[⚠️ Mensaje: GAS DETECTADO]
+    K9 -->|< 500 ADC| K11[🆘 Mensaje: NIVEL CRÍTICO]
+    
+    N1 --> H
+    O1 --> H
+    P5 --> H
+    Q5 --> H
+    M --> H
+    R --> H
+    S --> H
+    J4 --> H
+    J5 --> H
+    J6 --> H
+    K2 --> H
+    K8 --> H
+    K10 --> H
+    K11 --> H
+    
+    style A fill:#e1f5fe
+    style H fill:#f3e5f5
+    style K3 fill:#ffebee
+    style K7 fill:#ffcdd2
+    style J5 fill:#fff3e0
+    style J6 fill:#ffebee
+    style P1 fill:#e8f5e8
+    style Q1 fill:#e8f5e8
+            </div>
+        </div>
+        
+        <div id="arquitectura" class="diagram-section">
+            <h2>Arquitectura del Sistema</h2>
+            <div class="section-description">
+                <strong>🏗️ Estructura completa:</strong> Muestra todos los componentes, conexiones, 
+                protocolos de comunicación y la interacción entre usuarios y el sistema.
+            </div>
+            <div class="mermaid">
+flowchart TB
+    subgraph SISTEMA["Sistema Domotico ESP32"]
+        subgraph ESP_MAIN["ESP32 Controlador Principal"]
+            ESP[ESP32 Microcontrolador<br/>Pin 18: Servo Motor<br/>Pin 32: Rele Motobomba<br/>Pin 35: Sensor Gas<br/>Pines: 26,27,19,22,23 Habitaciones]
+        end
+        
+        subgraph CONECTIVIDAD["Conectividad"]
+            WIFI[WiFi Tu Red<br/>IP Dinamica<br/>Servidor Web Puerto 80]
+            TELEGRAM[Telegram Bot<br/>Token: TU_BOT_TOKEN<br/>Multi-Usuario<br/>Usuario1: CHAT_ID_1<br/>Usuario2: CHAT_ID_2]
+        end
+        
+        subgraph SALIDAS["Salidas Digitales"]
+            H1[Habitacion 1<br/>Pin 26 - ON/OFF]
+            H2[Habitacion 2<br/>Pin 27 - ON/OFF]
+            H3[Habitacion 3<br/>Pin 19 - ON/OFF]
+            H4[Habitacion 4<br/>Pin 22 - ON/OFF]
+            H5[Habitacion 5<br/>Pin 23 - ON/OFF]
+            RELE[Motobomba<br/>Pin 32 - Rele<br/>Estado Inicial: APAGADO]
+        end
+        
+        subgraph SENSORES["Sensores"]
+            GAS[Sensor Gas MQ-2<br/>Pin 35 - Analogico ADC<br/>Umbrales<br/>Normal mayor 800<br/>Alerta 500-800<br/>Critico menor 500]
+        end
+        
+        subgraph ACTUADORES["Actuadores"]
+            SERVO[Servo Motor<br/>Pin 18 - PWM<br/>Posiciones<br/>0 grados Cerrar 1seg<br/>90 grados Neutral<br/>180 grados Abrir 1seg]
+        end
+    end
+    
+    subgraph USUARIOS["Usuarios"]
+        USER1[Usuario 1<br/>Telegram ID: CHAT_ID_1<br/>Control Completo]
+        USER2[Usuario 2<br/>Telegram ID: CHAT_ID_2<br/>Control Completo]
+        WEB[Interfaz Web<br/>Cualquier dispositivo<br/>con navegador]
+    end
+    
+    subgraph SEGURIDAD["Protocolos de Seguridad"]
+        ALERT[Sistema de Alertas<br/>Deteccion Automatica Gas<br/>Apagado Emergencia<br/>Notificacion Inmediata]
+    end
+    
+    ESP -.->|WiFi| WIFI
+    WIFI -.->|HTTP| WEB
+    WIFI -.->|API Telegram| TELEGRAM
+    
+    ESP -->|Control Digital| H1
+    ESP -->|Control Digital| H2
+    ESP -->|Control Digital| H3
+    ESP -->|Control Digital| H4
+    ESP -->|Control Digital| H5
+    ESP -->|Control Digital| RELE
+    ESP -->|PWM Signal| SERVO
+    ESP <-->|ADC Reading| GAS
+    
+    TELEGRAM <-.->|Mensajes| USER1
+    TELEGRAM <-.->|Mensajes| USER2
+    WEB <-.->|Control| USER1
+    WEB <-.->|Control| USER2
+    
+    GAS -->|Lectura Critica| ALERT
+    ALERT -->|Apagado Forzado| H1
+    ALERT -->|Apagado Forzado| H2
+    ALERT -->|Apagado Forzado| H3
+    ALERT -->|Apagado Forzado| H4
+    ALERT -->|Apagado Forzado| H5
+    ALERT -->|Apagado Forzado| RELE
+    ALERT -->|Cierre Automatico| SERVO
+    ALERT -->|Alerta Inmediata| TELEGRAM
+    
+    classDef espStyle fill:#e3f2fd
+    classDef wifiStyle fill:#e8f5e8
+    classDef telegramStyle fill:#e1f5fe
+    classDef gasStyle fill:#fff3e0
+    classDef servoStyle fill:#f3e5f5
+    classDef alertStyle fill:#ffebee
+    classDef releStyle fill:#e0f2f1
+    
+    class ESP espStyle
+    class WIFI wifiStyle
+    class TELEGRAM telegramStyle
+    class GAS gasStyle
+    class SERVO servoStyle
+    class ALERT alertStyle
+    class RELE releStyle
+            </div>
+        </div>
+        
+        <div id="estados" class="diagram-section">
+            <h2>Diagrama de Estados</h2>
+            <div class="section-description">
+                <strong>📈 Estados del sistema:</strong> Control de puerta, monitoreo de sensores 
+                y transiciones entre estados normales, alerta y emergencia.
+            </div>
+            <div class="mermaid">
+stateDiagram-v2
+    [*] --> Inicializando
+    
+    state "🚀 Inicializando Sistema" as Inicializando
+    state "✅ Sistema Normal" as Normal
+    state "🚨 Alerta de Gas" as Alerta
+    state "🆘 Emergencia Crítica" as Emergencia
+    
+    state Normal {
+        [*] --> PuertaCerrada
+        
+        state "🔒 Puerta Cerrada" as PuertaCerrada
+        state "🔓 Abriendo Puerta" as Abriendo
+        state "🔓 Puerta Abierta" as PuertaAbierta
+        state "🔒 Cerrando Puerta" as Cerrando
+        
+        PuertaCerrada --> Abriendo : Comando Abrir
+        Abriendo --> PuertaAbierta : Servo 180°→90° (1seg)
+        PuertaAbierta --> Cerrando : Comando Cerrar
+        Cerrando --> PuertaCerrada : Servo 0°→90° (1seg)
+        
+        state Abriendo {
+            [*] --> Servo180
+            state "🔄 Servo → 180°" as Servo180
+            state "⏱️ Esperar 1seg" as Wait1
+            state "🔄 Servo → 90°" as Servo90A
+            
+            Servo180 --> Wait1
+            Wait1 --> Servo90A
+            Servo90A --> [*]
+        }
+        
+        state Cerrando {
+            [*] --> Servo0
+            state "🔄 Servo → 0°" as Servo0
+            state "⏱️ Esperar 1seg" as Wait2
+            state "🔄 Servo → 90°" as Servo90C
+            
+            Servo0 --> Wait2
+            Wait2 --> Servo90C
+            Servo90C --> [*]
+        }
+    }
+    
+    state "📊 Monitoreo Continuo" as Monitoreo
+    state Monitoreo {
+        [*] --> LeyendoSensor
+        state "🔥 Leyendo Sensor Gas" as LeyendoSensor
+        state "📊 Promediando 10 lecturas" as Promediando
+        state "✅ Aire Limpio (>800)" as AireLimpio
+        state "⚠️ Gas Detectado (500-800)" as GasDetectado
+        state "🚨 Nivel Crítico (<500)" as NivelCritico
+        
+        LeyendoSensor --> Promediando
+        Promediando --> AireLimpio : >800 ADC
+        Promediando --> GasDetectado : 500-800 ADC
+        Promediando --> NivelCritico : <500 ADC
+        
+        AireLimpio --> LeyendoSensor : Cada 1 segundo
+        GasDetectado --> LeyendoSensor : Cada 1 segundo
+        NivelCritico --> LeyendoSensor : Cada 1 segundo
+    }
+    
+    Inicializando --> Normal : WiFi conectado
+    Inicializando --> Normal : Servo en 90°
+    Inicializando --> Normal : Relé apagado
+    
+    Normal --> Alerta : Gas 500-800 ADC
+    Normal --> Emergencia : Gas <500 ADC
+    
+    Alerta --> Normal : Gas >800 ADC
+    Alerta --> Emergencia : Gas <500 ADC
+    
+    Emergencia --> Alerta : Gas 500-800 ADC
+    Emergencia --> Normal : Gas >800 ADC
+    
+    state Alerta {
+        [*] --> AlertaMedia
+        state "⚠️ Alerta Media" as AlertaMedia
+        state "📱 Enviar Telegram" as TelegramAlerta
+        state "🔄 Puerta → Cerrada" as CerrarSeguridad
+        
+        AlertaMedia --> TelegramAlerta
+        TelegramAlerta --> CerrarSeguridad
+    }
+    
+    state Emergencia {
+        [*] --> EmergenciaCritica
+        state "🆘 Emergencia Crítica" as EmergenciaCritica
+        state "🔌 Apagar TODO" as ApagarTodo
+        state "💧 Apagar Bomba" as ApagarBomba
+        state "🔒 Cerrar Puerta" as CerrarEmergencia
+        state "📱 Alerta Crítica" as TelegramCritico
+        
+        EmergenciaCritica --> ApagarTodo
+        ApagarTodo --> ApagarBomba
+        ApagarBomba --> CerrarEmergencia
+        CerrarEmergencia --> TelegramCritico
+    }
+    
+    Normal --> Monitoreo : Bucle continuo
+    Alerta --> Monitoreo : Bucle continuo  
+    Emergencia --> Monitoreo : Bucle continuo
+    Monitoreo --> Normal : Estado normal
+    Monitoreo --> Alerta : Gas detectado
+    Monitoreo --> Emergencia : Gas crítico
+            </div>
+        </div>
+        
+        <div class="footer">
+            <h3>🎯 Sistema Domótico ESP32 Completado</h3>
+            <p>✅ <strong>5 Habitaciones</strong> • 🚪 <strong>Puerta Automática</strong> • 💧 <strong>Motobomba</strong> • 🔥 <strong>Sensor Gas</strong> • 📱 <strong>Telegram Multi-Usuario</strong></p>
+     
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
